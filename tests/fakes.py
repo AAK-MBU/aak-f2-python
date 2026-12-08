@@ -31,6 +31,7 @@ SERVICE_INDEX = {
         "href": f"{BASE}/parties/by-cvrcpr/{{cvrcpr}}?cvr_p={{cvr_p}}"
     },
     f"{REL}party-by-login": {"href": f"{BASE}/parties/by-login/{{login}}"},
+    f"{REL}create-external-party": {"href": f"{BASE}/parties/create-external"},
 }
 
 

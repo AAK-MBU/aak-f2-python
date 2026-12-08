@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `request` and `get_xml` in `aak_f2.shared.F2Client` for calling any F2-REST link or URL with the client's authentication, retries and error handling.
 - `service_index` and `service_url` in `aak_f2.shared.F2Client` to list the services in F2's service index and fill their URL templates.
 - Creating cases, matters and documents and updating cases and matters in `aak_f2.shared.F2Client` (`create_case`, `create_matter`, `create_document`, `update_case`, `update_matter`) using F2's Post-Once-Exactly pattern, with `F2AccessWarning` when a matter is only visible to its (missing) involved parties.
+- `create_external_party` in `aak_f2.shared.F2Client` to create an external party (e.g. a citizen or company) through F2's `create-external-party` service.
 - `journal_plan_code` (KLE number) and `process_instruction_code` (KLE handlingsfacet) in `create_case` and `update_case`, and `journal_plan` and `process_instruction` on `Case`.
 - `upload_document` in `aak_f2.mbu.F2Client`, creating a matter per upload unless `matter_id` is given.
 - `contact_lookup` in `aak_f2.mbu.F2Client`.

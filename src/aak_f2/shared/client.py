@@ -47,6 +47,9 @@ _CHUNK_SIZE = 1024 * 1024
 MAX_TITLE_LENGTH = 255
 """Maximum length of case, matter and document titles in F2."""
 
+MAX_PARTY_NAME_LENGTH = 255
+"""Maximum length of the name of an external party in F2."""
+
 DEFAULT_SEARCH_COUNT = 100
 """Default maximum number of hits from the full text searches."""
 
@@ -642,6 +645,84 @@ class F2Client:
         location = self._connection.post_once_exactly(factory, files=fields)
         return Document.from_element(self._connection.get_xml(location))
 
+    def create_external_party(  # noqa: PLR0913 - the party's registry fields
+        self,
+        name: str,
+        *,
+        cvrcpr: str | None = None,
+        cvr_p: str | None = None,
+        parent_organization: PartyRef | None = None,
+        address1: str | None = None,
+        address2: str | None = None,
+        postal_code: str | None = None,
+        city: str | None = None,
+        country_code: str | None = None,
+        protected_address: bool | None = None,
+        email: str | None = None,
+        phone: str | None = None,
+        mobile_phone: str | None = None,
+        synchronization_key: str | None = None,
+        properties: Mapping[str, Any] | None = None,
+    ) -> Party:
+        """Create an external party, e.g. a citizen or a company, and return it.
+
+        The party is created through the ``create-external-party`` service.
+        F2 does not fetch name or address from the CPR or CVR registry; the
+        values given here are what the party gets.
+
+        Args:
+            name: Name of the party (at most 255 characters).
+            cvrcpr: CPR or CVR number.
+            cvr_p: P-number, for one branch of a company.
+            parent_organization: The organization the party is created under.
+                Without it, F2 picks a standard organization.
+            address1: First address line.
+            address2: Second address line.
+            postal_code: Postal code.
+            city: City.
+            country_code: Country code, e.g. ``"DK"``.
+            protected_address: Whether the address is protected. Sent as
+                ``"true"`` or ``"false"``.
+            email: E-mail address.
+            phone: Phone number.
+            mobile_phone: Mobile phone number.
+            synchronization_key: External party number or synchronization key.
+            properties: Other input parameters of F2's party creation, by their
+                F2 name, e.g. ``{"ContactPerson": "...", "PostageGroup": "..."}``.
+
+        Raises:
+            ValueError: If ``name`` is empty or too long, or
+                ``parent_organization`` is not a valid party reference.
+            F2LinkNotFoundError: If the installation's service index has no
+                ``create-external-party`` service.
+        """
+        if not name or not name.strip():
+            raise ValueError("Give a name")
+        if len(name) > MAX_PARTY_NAME_LENGTH:
+            raise ValueError(
+                f"The name is longer than {MAX_PARTY_NAME_LENGTH} characters"
+            )
+        values = {
+            "CVRCPR": cvrcpr,
+            "CVR_P": cvr_p,
+            "ParentOrganization": _optional(party_reference, parent_organization),
+            "Address1": address1,
+            "Address2": address2,
+            "PostalCode": postal_code,
+            "City": city,
+            "CountryCode": country_code,
+            "ProtectedAddress": _optional(_bool_text, protected_address),
+            "EMail": email,
+            "Phone": phone,
+            "MobilePhone": mobile_phone,
+            "SynchronizationKey": synchronization_key,
+        }
+        payload = {"Name": name, **(properties or {})}
+        payload.update({k: v for k, v in values.items() if v is not None})
+        factory = self._connection.index.href("create-external-party")
+        location = self._connection.post_once_exactly(factory, json=payload)
+        return Party.from_element(self._connection.get_xml(location))
+
     # ------------------------------------------------------------------ update
 
     def update_case(  # noqa: PLR0913 - the commonly changed case properties
@@ -935,6 +1016,10 @@ def _resolve_href(
 
 def _optional[T, R](convert: Callable[[T], R], value: T | None) -> R | None:
     return None if value is None else convert(value)
+
+
+def _bool_text(value: bool) -> str:
+    return "true" if value else "false"
 
 
 def _text_part(value: str) -> tuple[None, bytes, str]:

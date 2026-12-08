@@ -16,7 +16,7 @@ from aak_f2.shared import (
     _xml,
 )
 from tests.fakes import BASE, make_config, make_response, standard_session
-from tests.fixtures import CASE_XML, DOCUMENT_XML, MATTER_XML
+from tests.fixtures import CASE_XML, DOCUMENT_XML, EXTERNAL_PARTY_XML, MATTER_XML
 
 CASE_FACTORY = f"{BASE}/cases/create"
 CASE_URL = f"{BASE}/cases/1046444"
@@ -413,3 +413,78 @@ def _matter_element():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PARTY_FACTORY = f"{BASE}/parties/create-external"
+PARTY_URL = f"{BASE}/parties/400775"
+
+
+class CreateExternalPartyTest(unittest.TestCase):
+    def create(self, *args, **kwargs):
+        session = standard_session()
+        poe_url = add_poe(session, PARTY_FACTORY, PARTY_URL)
+        session.add("GET", PARTY_URL, make_response(200, EXTERNAL_PARTY_XML))
+        party = client_with(session).create_external_party(*args, **kwargs)
+        (call,) = session.calls_to("POST", poe_url)
+        return party, call["json"]
+
+    def test_only_name(self):
+        party, payload = self.create("Søren Ærø")
+        self.assertEqual(payload, {"Name": "Søren Ærø"})
+        self.assertEqual(party.id, 400775)
+        self.assertEqual(party.kind, "External")
+        self.assertEqual(party.cvrcpr, "311299-1234")
+
+    def test_payload(self):
+        _, payload = self.create(
+            "Søren Ærø",
+            cvrcpr="311299-1234",
+            cvr_p="9876543210",
+            parent_organization=20,
+            address1="Helevejen 1",
+            address2="",
+            postal_code="2751",
+            city="Egebjerg",
+            country_code="DK",
+            protected_address=False,
+            email="soren@example.dk",
+            phone="12345678",
+            mobile_phone="87654321",
+            synchronization_key="xpq123",
+            properties={"ContactPerson": "Lise"},
+        )
+        self.assertEqual(
+            payload,
+            {
+                "Name": "Søren Ærø",
+                "ContactPerson": "Lise",
+                "CVRCPR": "311299-1234",
+                "CVR_P": "9876543210",
+                "ParentOrganization": {"PartyNo": 20},
+                "Address1": "Helevejen 1",
+                "Address2": "",
+                "PostalCode": "2751",
+                "City": "Egebjerg",
+                "CountryCode": "DK",
+                "ProtectedAddress": "false",
+                "EMail": "soren@example.dk",
+                "Phone": "12345678",
+                "MobilePhone": "87654321",
+                "SynchronizationKey": "xpq123",
+            },
+        )
+
+    def test_protected_address_true(self):
+        _, payload = self.create("Søren Ærø", protected_address=True)
+        self.assertEqual(payload["ProtectedAddress"], "true")
+
+    def test_invalid_name(self):
+        client = client_with(standard_session())
+        for name in ("", "  ", "x" * 256):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                client.create_external_party(name)
+
+    def test_invalid_parent_organization(self):
+        client = client_with(standard_session())
+        with self.assertRaises(ValueError):
+            client.create_external_party("Søren Ærø", parent_organization="")
